@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/content/:id", "destination": "https://dogex.command.dog/content/:id" },
+    { "source": "/api/tx/:txid/raw", "destination": "https://dogex.command.dog/api/tx/:txid/raw" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Access-Control-Allow-Origin", "value": "*" }
+    ] }
+  ]
+}

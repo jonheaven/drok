@@ -1,0 +1,41 @@
+[
+  {
+    "key": "fixture-q4",
+    "label": "Fixture, 4-bit",
+    "guidance": "Test model trained on the placeholder canon.",
+    "tokenizer": "build/tok.bin",
+    "weights": "build/fixture.drokw"
+  },
+  {
+    "key": "fixture-q3",
+    "label": "Fixture, 3-bit",
+    "guidance": "Same network, smaller download.",
+    "tokenizer": "build/tok.bin",
+    "weights": "build/fixture-q3.drokw"
+  },
+  {
+    "key": "fixture-b",
+    "label": "Fixture B",
+    "guidance": "A different, untrained network with its own tokenizer.",
+    "tokenizer": "build/tok-b.bin",
+    "weights": "build/fixture-b.drokw"
+  },
+  {
+    "key": "fixture-smol",
+    "label": "Fixture, open-model layout",
+    "guidance": "Converted from a synthetic SmolLM2-shaped checkpoint.",
+    "tokenizer": "build/smol-fixture-tok.bin",
+    "weights": "build/smol-fixture.drokw",
+    "chat": "<|im_start|>system\nYou are Drok.<|im_end|>\n<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n",
+    "golden_prompt": "What is Dogecoin?"
+  },
+  {
+    "key": "fixture-phone",
+    "label": "Fixture, phone layout",
+    "guidance": "Small model in the phone layout, sharing the open-model tokenizer.",
+    "tokenizer": "build/smol-fixture-tok.bin",
+    "weights": "build/phone-fixture.drokw",
+    "chat": "<|im_start|>system\nYou are Drok.<|im_end|>\n<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n",
+    "golden_prompt": "What is Drok?"
+  }
+]

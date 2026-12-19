@@ -1,0 +1,5 @@
+A Doginal is written in two steps.
+First a commit transaction locks a small amount of dogecoin to a script that promises some data.
+Then a reveal transaction spends that output and places the data in its signature script.
+Large files are cut into chunks of two hundred and forty bytes, and the chunks are spread across a chain of transactions.
+The last transaction in the chain names the inscription: its transaction id followed by i zero.

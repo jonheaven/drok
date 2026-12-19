@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drok</title>
+<style>
+:root{--bg:#fbf7ee;--fg:#1d1a14;--mut:#6d6455;--acc:#c2a633;--line:#e4dccb;--card:#fff;--ok:#2f7d32;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#14120e;--fg:#efe8d8;--mut:#a69c88;--line:#2e2a22;--card:#1c1914}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+h1{margin:0;font-size:28px}h1 span{color:var(--acc)}.sub{color:var(--mut);margin:4px 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13px;color:var(--mut)}.kv b{color:var(--fg);font-weight:500;word-break:break-all}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+textarea{width:100%;min-height:70px;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;font-size:14px}.row input{width:70px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+button{font:inherit;padding:8px 16px;border:0;border-radius:8px;background:var(--acc);color:#1d1a14;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+#out{white-space:pre-wrap;min-height:2em}mark{background:#c2a63355;color:inherit;border-radius:3px}
+.model{display:block;border:1px solid var(--line);border-radius:8px;padding:10px;margin:6px 0;cursor:pointer}.model input{margin-right:8px}.model small{display:block;color:var(--mut);margin-left:24px}
+.cite{font-size:13px;color:var(--mut);margin-top:8px}.cite div{margin:4px 0}code{font-size:12px;word-break:break-all}
+details summary{cursor:pointer;color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1><span>Ð</span>rok</h1>
+  <p class="sub">A language model that lives on Dogecoin. This page installs it from the chain, checks every byte, and runs it on your device. Home: drok.lol</p>
+
+  <div class="card" id="picker" hidden>
+    <div style="margin-bottom:8px">Pick a model. Every option runs on your device; bigger ones write better and take longer to download.</div>
+    <div id="models"></div>
+    <div class="row"><button id="install-btn">Install</button><span id="pick-note" style="color:var(--mut)"></span></div>
+  </div>
+
+  <div class="card" id="install">
+    <div id="stage">Reading the release from the chain…</div>
+    <div class="bar" style="margin:10px 0"><i id="prog"></i></div>
+    <div class="kv" id="facts"></div>
+  </div>
+
+  <div class="card" id="chat" hidden>
+    <textarea id="prompt" placeholder="Ask Drok something, or start a sentence…"></textarea>
+    <div class="row">
+      <label>seed <input id="seed" type="number" value="42"></label>
+      <label>temp <input id="temp" type="number" value="0.8" step="0.1" min="0"></label>
+      <label>top-k <input id="topk" type="number" value="40" min="0"></label>
+      <label>tokens <input id="max" type="number" value="120" min="1"></label>
+      <label><input id="ctx" type="checkbox" checked style="width:auto"> canon context</label>
+      <button id="go">Run</button>
+    </div>
+    <div id="out" class="card"></div>
+    <div class="cite" id="cites"></div>
+    <div class="kv" id="proof"></div>
+  </div>
+
+  <details class="card"><summary>How this works</summary>
+    <p>The manifest of this release is pinned below by inscription id and by SHA-256. It lists the pieces every model shares (canon texts, runtime, spec and training code), one piece table per model (tokenizer and weights), each piece's SHA-256, and a Merkle root over all of them. Shared pieces are inscribed once; you download only the model you pick. The page fetches each piece from any source it can reach, throws away anything whose hash is wrong, and can rebuild pieces straight from raw Dogecoin transactions, so no single server is trusted. Before it lets you type, it runs a test prompt and checks the answer against the one inscribed in the manifest. The same prompt, seed and settings give the same answer on every device, so an answer can be named by its transcript id and checked by anyone.</p>
+    <div class="kv"><span>manifest</span><b id="mid"></b><span>sha256</span><b id="msha"></b></div>
+  </details>
+</main>
+
+<script type="module">
+const MANIFEST_ID = '__MANIFEST_ID__';
+const MANIFEST_SHA256 = '__MANIFEST_SHA256__';
+
+/*__LOADER__*/
+/*__CANON__*/
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + ' MB' : n >= 1e3 ? (n / 1e3).toFixed(1) + ' kB' : n + ' B';
+const fact = (el, k, v, cls) => { el.insertAdjacentHTML('beforeend', `<span>${k}</span><b class="${cls || ''}"></b>`); el.lastElementChild.textContent = v; };
+$('mid').textContent = MANIFEST_ID; $('msha').textContent = MANIFEST_SHA256;
+
+const params = new URLSearchParams(location.search);
+let sources = DEFAULT_SOURCES;
+if (params.get('node')) sources = [{ kind: 'core-rest', base: params.get('node') }, ...sources];
+if (params.get('trustless') === '1') sources = sources.filter((s) => s.kind !== 'content');
+
+try {
+  const release = await openRelease({ manifestId: MANIFEST_ID, manifestSha256: MANIFEST_SHA256, sources });
+  const models = release.models;
+  const rec = recommendModel(models);
+  const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  const saved = params.get('model') || store.get('drok-model');
+  let chosen = models.find((m) => m.key === saved) || rec;
+  $('stage').textContent = 'Release checked: the manifest and every model\'s piece list match the chain.';
+  for (const m of models) {
+    const l = document.createElement('label'); l.className = 'model';
+    l.innerHTML = '<input type="radio" name="model"><b></b><small></small>';
+    l.querySelector('input').checked = m === chosen;
+    l.querySelector('input').onchange = () => { chosen = m; };
+    l.querySelector('b').textContent = `${m.label}${m === rec ? ' (suggested for this device)' : ''}`;
+    l.querySelector('small').textContent = `${(m.params / 1e6).toFixed(1)}M parameters, ${fmt(m.download_bytes)} download. ${m.guidance || ''}`;
+    $('models').append(l);
+  }
+  $('picker').hidden = false;
+  if (saved) $('pick-note').textContent = 'Your last choice is selected; pieces you already have load from this device.';
+  await new Promise((res) => { $('install-btn').onclick = res; });
+  $('install-btn').disabled = true; $('picker').hidden = true;
+  store.set('drok-model', chosen.key);
+
+  const inst = await installModel(release, chosen.key, { onProgress: (p) => {
+    if (p.stage === 'pieces') { $('stage').textContent = `Fetching and checking ${chosen.label}: ${p.done} of ${p.of} pieces (${fmt(p.bytes)} of ${fmt(p.total)})`; $('prog').style.width = (100 * p.bytes / p.total) + '%'; }
+    if (p.stage === 'verified') $('stage').textContent = 'Every piece matched its hash. Building the model…';
+  } });
+  const m = inst.manifest, md = inst.model;
+  const { drok, golden, canon } = await bootDrok(inst, { onProgress: (p) => { if (p.stage === 'selftest') $('stage').textContent = 'Running the inscribed self-test…'; } });
+  $('prog').style.width = '100%';
+  $('stage').innerHTML = '<span class="ok">Drok is installed from the chain and verified.</span>';
+  const f = $('facts');
+  fact(f, 'release', `${m.name} ${m.version}`);
+  fact(f, 'model', `${md.label}: ${md.params.toLocaleString()} parameters, ${md.config.n_layers} layers, context ${md.config.ctx_len}`);
+  fact(f, 'pieces', `${inst.report.pieces} inscriptions, ${fmt(inst.report.bytes)}${inst.report.fromCache ? `, ${inst.report.fromCache} from this device's cache` : ''}`);
+  fact(f, 'merkle root', m.merkle_root);
+  fact(f, 'sources', Object.entries(inst.report.sources).map(([k, v]) => `${k} (${v})`).join(', ') || 'cache');
+  fact(f, 'self-test', golden.ok ? 'passed: this device reproduces the inscribed answer bit for bit' : 'not in manifest', golden.ok ? 'ok' : '');
+  if (m.home) fact(f, 'home', m.home);
+
+  const idx = buildCanonIndex(canon);
+  $('chat').hidden = false;
+  $('go').onclick = async () => {
+    $('go').disabled = true; $('out').textContent = ''; $('cites').textContent = ''; $('proof').textContent = '';
+    const q = $('prompt').value;
+    const hits = $('ctx').checked ? idx.search(q, 2) : [];
+    const prompt = (hits.length ? hits.map((h) => h.text).join('\n') + '\n' : '') + q;
+    try {
+      const r = await drok.generate({ prompt, seed: +$('seed').value, tempMilli: Math.round(+$('temp').value * 1000), topK: +$('topk').value,
+        maxNew: +$('max').value, manifestId: MANIFEST_ID, modelKey: md.key, chat: md.chat || null, onToken: (text) => { $('out').textContent = text; } });
+      const spans = idx.cite(r.text);
+      $('out').innerHTML = citedHtml(r.text, spans);
+      const seen = new Set();
+      for (const s of [...hits.map((h) => ({ ...h, ctx: true })), ...spans]) {
+        const key = s.doc + ':' + s.line; if (seen.has(key)) continue; seen.add(key);
+        const d = document.createElement('div'); d.textContent = `${s.ctx ? 'context' : 'quoted'}: ${s.title} (${s.doc}, line ${s.line})`; $('cites').append(d);
+      }
+      fact($('proof'), 'model', md.key);
+      fact($('proof'), 'transcript id', r.transcript);
+      fact($('proof'), 'first logits', r.firstLogitsSha256);
+    } catch (e) { $('out').textContent = e.message; }
+    $('go').disabled = false;
+  };
+} catch (e) {
+  $('stage').innerHTML = '<span class="bad"></span>'; $('stage').firstChild.textContent = 'Drok did not start: ' + e.message;
+}
+</script>
+</body>
+</html>

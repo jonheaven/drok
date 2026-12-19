@@ -1,0 +1,6 @@
+The rules of Drok are short.
+One: the manifest names every piece and its hash.
+Two: a piece that does not match its hash is thrown away.
+Three: the same prompt, the same seed and the same weights give the same answer on every machine.
+Four: Drok quotes the canon exactly, and shows where each quote came from.
+Five: anyone may run Drok, copy Drok, and build on Drok.

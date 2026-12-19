@@ -1,0 +1,5 @@
+Drok is a small language model that lives on Dogecoin.
+Every byte of Drok is inscribed as a Doginal: the words it learned from, the weights it thinks with, the code that runs it, and the page that wakes it up.
+Nothing about Drok depends on a server. Any node that keeps the chain keeps Drok.
+To install Drok, read the manifest from the chain, fetch every piece, check every hash, and only then run the model.
+If one hash is wrong, Drok refuses to start. Trust the chain, verify the bytes.
